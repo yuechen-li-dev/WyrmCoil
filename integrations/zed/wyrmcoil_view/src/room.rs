@@ -14,7 +14,6 @@ use wyrmcoil::Demo::room::{
     BuiltinRoomScene, NewRoomEngineFromScene, RoomCube, RoomInput, RoomSnapshot, RoomWorld,
     TryNewRoomEngineFromScene,
 };
-use wyrmcoil::Engine::shader::sdslv::CompileCanonicalSourceToShaderArtifact;
 use wyrmcoil::Engine::startup::StartupStage;
 use wyrmcoil::Engine::{Engine, EngineClock};
 use wyrmcoil::GameRuntime::{GameSession, Observation, TacticalArt};
@@ -676,8 +675,7 @@ pub(super) fn TakeReady<T: Unpin + 'static>(task: &mut Task<T>) -> Option<T> {
 }
 
 fn BuildRoomShader(executor: Option<BackgroundExecutor>) -> Result<GpuViewportShader, String> {
-    let artifact = CompileCanonicalSourceToShaderArtifact("room.sdslv", include_str!("room.sdslv"))
-        .map_err(|errors| format!("room.sdslv: {errors:?}"))?;
+    let artifact = super::PreviewArtifact("room.sdslv", include_str!("room.sdslv"))?;
     let mut shader = ViewportShader(&artifact)?;
     let (vertices, indices) = RoomCube();
     shader.mesh = Some(GpuViewportMesh {

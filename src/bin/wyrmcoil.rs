@@ -6,6 +6,9 @@ use std::process::ExitCode;
 use wyrmcoil::Demo::room::RoomInput;
 use wyrmcoil::Engine::asset::gltf::AssetLibrary;
 use wyrmcoil::Engine::shader::sdslv::spirv_cache::{InspectShaderCache, ShaderCacheDirectory};
+use wyrmcoil::Engine::shader::sdslv::{
+    CompileCanonicalSourceToShaderArtifact, release::PublishRelease,
+};
 use wyrmcoil::GameRuntime::{GAME_ARTIFACT, GameState, TacticalCommand};
 use wyrmcoil::Playtest::{ContentIdentity, Input, Run, Runner};
 
@@ -17,7 +20,8 @@ mod last_watch;
 const USAGE: &str = "wyrmcoil shader-cache stats|clear
 wyrmcoil asset inspect <asset> [--root <project>] [--poses <count>]
 wyrmcoil playtest --project <directory> [--game <executable>] --output <directory> (--scenario guardhouse|last-watch | --stdio)
-wyrmcoil game-mcp --session <local-label>";
+wyrmcoil game-mcp --session <local-label>
+wyrmcoil shader-publish <output> <dxc.exe> <fxc.exe> <spirv-val.exe>";
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -42,6 +46,46 @@ fn Execute(args: &[String]) -> Result<(), String> {
         [playtest, flags @ ..] if playtest == "playtest" => Playtest(flags),
         [mcp, flag, label] if mcp == "game-mcp" && flag == "--session" => {
             wyrmcoil::GameRuntime::collaboration::mcp::Serve(label)
+        }
+        [publish, root, dxc, fxc, validator] if publish == "shader-publish" => {
+            let mut programs = Vec::new();
+            for (name, source, spirv, dxbc) in [
+                (
+                    "viewport.sdslv",
+                    include_str!("../../integrations/zed/wyrmcoil_view/src/viewport.sdslv"),
+                    false,
+                    true,
+                ),
+                (
+                    "room.sdslv",
+                    include_str!("../../integrations/zed/wyrmcoil_view/src/room.sdslv"),
+                    true,
+                    true,
+                ),
+                (
+                    "tactical.sdslv",
+                    include_str!("../../integrations/zed/wyrmcoil_view/src/tactical.sdslv"),
+                    true,
+                    true,
+                ),
+                (
+                    "tactical_skin.sdslv",
+                    include_str!("../../integrations/zed/wyrmcoil_view/src/tactical_skin.sdslv"),
+                    true,
+                    false,
+                ),
+            ] {
+                let artifact = CompileCanonicalSourceToShaderArtifact(name, source)
+                    .map_err(|errors| format!("{name}: {errors:?}"))?;
+                programs.push((artifact, spirv, dxbc));
+            }
+            PublishRelease(
+                Path::new(root),
+                Path::new(dxc),
+                Path::new(fxc),
+                Path::new(validator),
+                &programs,
+            )
         }
         [cache, action]
             if cache == "shader-cache" && matches!(action.as_str(), "stats" | "clear") =>

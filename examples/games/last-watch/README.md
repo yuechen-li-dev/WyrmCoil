@@ -4,10 +4,14 @@ Alda, Merrit and Vey are the last adventurers to reach the old watch
 post. Defeat its two guards and the captain, then send a survivor to
 the golden relic chest on the north side.
 
-Open this directory as its own trusted local project in the integrated
-Zed editor. Run **Build Last Watch** in Zed's task picker or run
-`pwsh -NoProfile -File build.ps1` from this directory. Then choose
-`wyrmcoil: run game` in the command palette. The game starts paused.
+In a Studio ZIP opened with **Start-WyrmCoil.cmd**, press **Ctrl+Shift+P**
+and choose **wyrmcoil: run game**. The bundled game is ready to play.
+
+To run a source build, open this directory as its own trusted local
+project in the integrated Zed editor. Run **Build Last Watch** in the
+task picker or run `pwsh -NoProfile -File build.ps1` from this directory.
+Choose **wyrmcoil: run game**. In a Studio ZIP, open with
+`Start-WyrmCoil.cmd -Creator` to use this build. The game starts paused.
 Use `wyrmcoil: stop game` or `wyrmcoil: restart game` to stop or reset
 the encounter. Failed builds preserve the last published executable.
 

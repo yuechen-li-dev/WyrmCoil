@@ -464,9 +464,20 @@ fn BuildViewportShader() -> Result<gpui::GpuViewportShader, String> {
 }
 
 fn BuildShader(name: &str, source: &str) -> Result<gpui::GpuViewportShader, String> {
-    let artifact = CompileCanonicalSourceToShaderArtifact(name, source)
-        .map_err(|errors| format!("{name}: {errors:?}"))?;
+    let artifact = PreviewArtifact(name, source)?;
     ViewportShader(&artifact)
+}
+
+fn PreviewArtifact(name: &str, source: &str) -> Result<SdslvShaderArtifact, String> {
+    use wyrmcoil::Engine::shader::sdslv::release::LoadPublishedSource;
+    use wyrmcoil::Engine::startup::StartupStage;
+    if let Some(published) = StartupStage::Call("release_source_lookup", || {
+        LoadPublishedSource(name, source)
+    })? {
+        return Ok(published);
+    }
+    CompileCanonicalSourceToShaderArtifact(name, source)
+        .map_err(|errors| format!("{name}: {errors:?}"))
 }
 
 fn ViewportShader(artifact: &SdslvShaderArtifact) -> Result<gpui::GpuViewportShader, String> {
@@ -477,10 +488,25 @@ fn ViewportShader(artifact: &SdslvShaderArtifact) -> Result<gpui::GpuViewportSha
         return Err("expected a vertex and pixel pair".to_string());
     }
     #[cfg(target_os = "windows")]
-    let dxbc = wyrmcoil::Engine::startup::StartupStage::Call("d3d11_compile_sm41", || {
-        gpui_windows::compile_viewport_shader_model41(&artifact.Hlsl, &vertex.Name, &pixel.Name)
-    })
-    .map_err(|error| format!("{}: {error:#}", artifact.SourceName))?;
+    let dxbc = {
+        use wyrmcoil::Engine::shader::sdslv::release::{LoadReleaseStages, ReleaseTarget};
+        use wyrmcoil::Engine::startup::StartupStage;
+        match StartupStage::Call("release_dxbc_load", || {
+            LoadReleaseStages(artifact, ReleaseTarget::Direct3D11)
+        })? {
+            Some(bytes) => bytes
+                .try_into()
+                .map_err(|_| "expected two release DXBC stages")?,
+            None => StartupStage::Call("d3d11_compile_sm41", || {
+                gpui_windows::compile_viewport_shader_model41(
+                    &artifact.Hlsl,
+                    &vertex.Name,
+                    &pixel.Name,
+                )
+            })
+            .map_err(|error| format!("{}: {error:#}", artifact.SourceName))?,
+        }
+    };
     Ok(gpui::GpuViewportShader {
         source: artifact.Hlsl.clone(),
         vertex_entry: vertex.Name.clone(),

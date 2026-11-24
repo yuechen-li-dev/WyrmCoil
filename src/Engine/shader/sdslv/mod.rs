@@ -10,6 +10,7 @@ pub mod emitter;
 pub mod lexer;
 mod lower;
 pub mod parser;
+pub mod release;
 pub mod runner;
 pub mod spirv_cache;
 pub mod token;

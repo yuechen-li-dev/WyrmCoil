@@ -119,15 +119,7 @@ impl DxcSpirvCompiler {
             OutputSpirv: true,
             ExtraArgs: extra_args,
         };
-        let expected = ExpectedEntry {
-            max_version: config.Target.MaxVersion(),
-            model: match entry.Stage {
-                SdslvShaderStage::Vertex => 0,
-                SdslvShaderStage::Pixel => 4,
-                SdslvShaderStage::Compute => 5,
-            },
-            name: &entry.Name,
-        };
+        let expected = ExpectedEntry::New(entry, config.Target);
         let compile = || {
             CompileHlslWithDxc(&request, &options)
                 .map(|output| output.OutputBytes)
@@ -529,6 +521,30 @@ struct ExpectedEntry<'a> {
     max_version: u32,
     model: u32,
     name: &'a str,
+}
+
+impl<'a> ExpectedEntry<'a> {
+    fn New(entry: &'a SdslvEntryPoint, target: SpirvTarget) -> Self {
+        Self {
+            max_version: target.MaxVersion(),
+            model: match entry.Stage {
+                SdslvShaderStage::Vertex => 0,
+                SdslvShaderStage::Pixel => 4,
+                SdslvShaderStage::Compute => 5,
+            },
+            name: &entry.Name,
+        }
+    }
+}
+
+pub(super) fn CheckPublishedSpirv(
+    bytes: &[u8],
+    entry: &SdslvEntryPoint,
+) -> Result<(), &'static str> {
+    CheckSpirv(
+        bytes,
+        Some(&ExpectedEntry::New(entry, SpirvTarget::Vulkan13)),
+    )
 }
 
 /// DXC validates on compilation. Reuse requires a matching digest, a complete

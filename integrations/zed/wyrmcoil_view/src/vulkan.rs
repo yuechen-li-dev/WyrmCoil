@@ -197,17 +197,11 @@ impl RoomProducer {
     fn Build(&self, adapter_luid: [u8; 8]) -> Result<Box<dyn GpuViewportProducerSession>, String> {
         let start = Instant::now();
         let _startup = StartupStage::Begin("producer_build");
-        let compiler = || {
-            self.compiler
-                .get_or_init(|| DxcSpirvCompiler::New(&DxcPath()))
-                .as_ref()
-                .map_err(Clone::clone)
-        };
         let [(vs, vs_entry), (ps, ps_entry)] = self
             .stages
             .get_or_init(|| {
                 StartupStage::Call("room_shader_artifacts", || {
-                    CompileRoom(&self.artifact, compiler()?)
+                    CompileRoom(&self.artifact, &self.compiler)
                 })
             })
             .as_ref()
@@ -236,7 +230,7 @@ impl RoomProducer {
                 .skin_stages
                 .get_or_init(|| {
                     StartupStage::Call("skin_shader_artifacts", || {
-                        CompileRoom(artifact, compiler()?)
+                        CompileRoom(artifact, &self.compiler)
                     })
                 })
                 .as_ref()
@@ -420,17 +414,32 @@ impl GpuViewportProducerSession for RoomSession {
 
 fn CompileRoom(
     artifact: &SdslvShaderArtifact,
-    compiler: &DxcSpirvCompiler,
+    compiler: &OnceLock<Result<DxcSpirvCompiler, String>>,
 ) -> Result<[SpirvStage; 2], String> {
+    use wyrmcoil::Engine::shader::sdslv::release::{LoadReleaseStages, ReleaseTarget};
     let [vertex, pixel] = artifact.EntryPoints.as_slice() else {
         return Err("expected exactly two room shader entries".into());
     };
-    let compile = |entry| {
-        let spirv = compiler.Compile(artifact, entry, SpirvConfig::VULKAN_13)?;
-        let name = CString::new(entry.Name.as_str()).map_err(|error| error.to_string())?;
-        Ok::<_, String>((spirv, name))
+    let [vs, ps]: [Vec<u8>; 2] = match StartupStage::Call("release_spirv_load", || {
+        LoadReleaseStages(artifact, ReleaseTarget::Vulkan)
+    })? {
+        Some(bytes) => bytes
+            .try_into()
+            .map_err(|_| "expected two release SPIR-V stages")?,
+        None => {
+            let compiler = compiler
+                .get_or_init(|| DxcSpirvCompiler::New(&DxcPath()))
+                .as_ref()
+                .map_err(Clone::clone)?;
+            [
+                compiler.Compile(artifact, vertex, SpirvConfig::VULKAN_13)?,
+                compiler.Compile(artifact, pixel, SpirvConfig::VULKAN_13)?,
+            ]
+        }
     };
-    Ok([compile(vertex)?, compile(pixel)?])
+    let vertex_name = CString::new(vertex.Name.as_str()).map_err(|error| error.to_string())?;
+    let pixel_name = CString::new(pixel.Name.as_str()).map_err(|error| error.to_string())?;
+    Ok([(vs, vertex_name), (ps, pixel_name)])
 }
 
 fn DxcPath() -> String {

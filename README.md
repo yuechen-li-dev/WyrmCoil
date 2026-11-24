@@ -1,6 +1,24 @@
 # WyrmCoil
 
-WyrmCoil is a deterministic Rust engine core with an embedded Dunewyrm control kernel.
+WyrmCoil is a Rust game engine hosted inside Zed. Games are ordinary Rust
+projects, characters run compiled autonomous AI, and humans and LLMs can
+play together.
+
+**The Last Watch** is the Studio preview encounter. Lead three adventurers
+through a tactical fight, pause to queue orders, and inspect their
+Dunewyrm brains in the same window where you edit their Rust source.
+
+![The Last Watch in the packaged WyrmCoil Studio preview](docs/media/studio-last-watch.jpg)
+
+[Windows downloads and checksums](https://github.com/yuechen-li-dev/wyrmcoil/releases) ·
+[Quick start and controls](docs/quick-start.md) ·
+[Creator and MCP setup](integrations/zed/studio/README.md) ·
+[Studio architecture](docs/studio-architecture.md) ·
+[Preview qualification](docs/zed-integration-m16.md)
+
+Studio is an independent modified build of [Zed](https://github.com/zed-industries/zed).
+The WyrmCoil source is [MIT-licensed](LICENSE). The Studio package
+includes the Zed, GPUI, dependency and KayKit notices.
 
 ## Architecture slogan
 

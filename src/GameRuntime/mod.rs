@@ -48,6 +48,15 @@ pub struct GameSession {
 impl GameSession {
     /// The caller must obtain explicit authorization to execute this local project's code.
     pub fn Start(project: &Path) -> Result<Self, String> {
+        if let Some(artifact) = std::env::var_os("WYRMCOIL_STUDIO_GAME") {
+            let artifact = std::path::PathBuf::from(artifact);
+            if let Some(bundled_project) = artifact.parent().and_then(Path::parent)
+                && project.canonicalize().ok() == bundled_project.canonicalize().ok()
+                && bundled_project.is_dir()
+            {
+                return Self::StartExecutable(project, &artifact);
+            }
+        }
         Self::StartExecutable(project, &project.join(GAME_ARTIFACT))
     }
 

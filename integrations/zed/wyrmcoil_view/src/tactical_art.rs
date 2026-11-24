@@ -7,7 +7,6 @@ use std::time::Instant;
 use gpui::{BackgroundExecutor, GpuViewportMesh, GpuViewportMeshInstance, GpuViewportShader};
 use wyrmcoil::Demo::room::{RoomCube, RoomMatrix};
 use wyrmcoil::Engine::asset::gltf::{AssetLibrary, MeshAtlas, PackColor, PaletteMesh};
-use wyrmcoil::Engine::shader::sdslv::CompileCanonicalSourceToShaderArtifact;
 use wyrmcoil::GameRuntime::{ActorMotion, TacticalActor, TacticalArt, TacticalOrder, TacticalView};
 
 use super::tactical::PlayerSelection;
@@ -296,11 +295,7 @@ impl TacticalGraphics {
             atlas.Timings
         );
         CheckCancelled(cancelled)?;
-        let artifact = CompileCanonicalSourceToShaderArtifact(
-            "tactical.sdslv",
-            include_str!("tactical.sdslv"),
-        )
-        .map_err(|errors| format!("tactical shader: {errors:?}"))?;
+        let artifact = super::PreviewArtifact("tactical.sdslv", include_str!("tactical.sdslv"))?;
         let mut shader = super::ViewportShader(&artifact)?;
         shader.mesh = Some(GpuViewportMesh {
             vertices: atlas.Vertices.clone(),
@@ -318,11 +313,10 @@ impl TacticalGraphics {
         if !d3d11 {
             let mut producer = super::vulkan::RoomProducer::WithAtlas(artifact, atlas, executor);
             if let Some(skin) = &skin {
-                let artifact = CompileCanonicalSourceToShaderArtifact(
+                let artifact = super::PreviewArtifact(
                     "tactical_skin.sdslv",
                     include_str!("tactical_skin.sdslv"),
-                )
-                .map_err(|errors| format!("tactical skin shader: {errors:?}"))?;
+                )?;
                 producer = producer.WithSkin(artifact, skin.clone());
             }
             shader.producer = Some(Arc::new(producer));
